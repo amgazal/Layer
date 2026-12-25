@@ -18,8 +18,15 @@ async function setup(page,mode='dry',seed=true) {
   await page.route('**/api.open-meteo.com/**',route=>mode==='fail'?route.abort():route.fulfill({json:response(mode)}));
   await page.goto('/');
 }
+async function pickCampus(page,query,name){
+  await page.getByRole('button',{name:/Choose a campus|Change campus|Tap to change/}).first().click();
+  await page.getByRole('searchbox').fill(query);
+  await page.getByRole('dialog').getByRole('button',{name:new RegExp('^'+name)}).first().click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
 test('first use, activity, duration and local feedback persist',async({page})=>{
   await setup(page,'dry',false);
+  await pickCampus(page,'cornell','Cornell University');
   await page.getByRole('button',{name:'Four seasons'}).click();
   await page.getByRole('button',{name:'About the same',exact:true}).click();
   await page.getByRole('button',{name:'See my recommendation'}).click();
@@ -125,7 +132,7 @@ test('denied location falls back to campus without blocking weather',async({page
   await page.addInitScript(()=>Object.defineProperty(navigator,'geolocation',{value:{getCurrentPosition:(_,error)=>error({code:1})}}));
   await setup(page);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
-  await expect(page.getByText('Location unavailable. Using Cornell campus weather.')).toBeVisible();
+  await expect(page.getByText('Location unavailable. Using campus weather.')).toBeVisible();
   await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
 });
 test('onboarding and unavailable state pass automated accessibility checks',async({page})=>{
@@ -135,6 +142,7 @@ test('onboarding and unavailable state pass automated accessibility checks',asyn
     expect(result.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
   };
   await audit();
+  await pickCampus(page,'cornell','Cornell University');
   await page.getByRole('button',{name:'Four seasons'}).click();
   await page.getByRole('button',{name:'About the same',exact:true}).click();
   await page.getByRole('button',{name:'See my recommendation'}).click();
@@ -178,8 +186,8 @@ test('failed refresh retains recent weather with one compact status',async({page
   await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
 });
 for(const [coords,notice] of [
-  [{latitude:40,longitude:-73,accuracy:20},'Layer supports the Ithaca area. Showing Cornell campus weather.'],
-  [{latitude:42.454321,longitude:-76.475678,accuracy:900},'Location unavailable. Using Cornell campus weather.'],
+  [{latitude:40,longitude:-73,accuracy:20},'You’re more than 5 miles from Cornell University, so this is still campus weather.'],
+  [{latitude:42.454321,longitude:-76.475678,accuracy:900},'Location unavailable. Using campus weather.'],
 ]) test(`location fallback: ${notice}`,async({page,context})=>{
   await context.grantPermissions(['geolocation']);await context.setGeolocation(coords);await setup(page);
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
@@ -230,4 +238,84 @@ test('200 percent text size keeps recommendation, planner and profile usable',as
   await expect(page.getByText('Start fresh?',{exact:true})).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button',{name:'Open profile and account'})).toBeFocused();
+});
+
+test('another campus gets its own weather, clock and scene, and is remembered',async({page})=>{
+  const asked=[];
+  page.on('request',r=>{if(r.url().includes('api.open-meteo'))asked.push(new URL(r.url()).searchParams);});
+  await setup(page);
+  await expect(page.locator('.hero-place')).toHaveText('Ithaca, NY');
+  await page.evaluate(()=>localStorage.setItem('probe','kept'));
+  await page.getByRole('button',{name:'Cornell University. Change campus'}).click();
+  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.getByRole('searchbox').fill('uc berk');
+  await page.getByRole('searchbox').fill('berkeley');
+  const audit=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21aa']).analyze();
+  expect(audit.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
+  await page.getByRole('button',{name:/^University of California, Berkeley/}).click();
+  await expect(page.locator('.hero-place')).toHaveText('Berkeley, CA');
+  await expect(page.locator('.hero-date')).toContainText('9:00 AM PDT');
+  await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
+  const last=asked.at(-1);
+  expect(last.get('timezone')).toBe('America/Los_Angeles');
+  expect(last.get('latitude')).toMatch(/^37\.87/);
+  await expect(page.getByText(/This is the weather at Cornell/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.hero-place')).toHaveText('Berkeley, CA');
+  // Changing campus leaves the comfort profile alone.
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('layer:model:v5')).seeded)).toBe(true);
+  expect(await page.evaluate(()=>localStorage.getItem('layer:wx-cache:v8'))).toContain('"campus":110635');
+});
+test('an existing profile keeps Cornell until it chooses otherwise',async({page})=>{
+  await setup(page);
+  await expect(page.getByText(/This is the weather at Cornell/)).toBeVisible();
+  await page.getByRole('button',{name:'Keep Cornell'}).click();
+  await expect(page.getByText(/This is the weather at Cornell/)).toHaveCount(0);
+  await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.hero-place')).toHaveText('Ithaca, NY');
+  await expect(page.getByText(/This is the weather at Cornell/)).toHaveCount(0);
+});
+test('nearby campuses come from the device and the position is not saved or sent',async({page,context})=>{
+  await context.grantPermissions(['geolocation']);await context.setGeolocation({latitude:41.8789,longitude:-87.6359,accuracy:40});
+  const urls=[];page.on('request',r=>urls.push(r.url()));
+  await setup(page);
+  await page.getByRole('button',{name:'Cornell University. Change campus'}).click();
+  await page.getByRole('button',{name:'Find campuses near me'}).click();
+  await expect(page.locator('.campus-results li')).toHaveCount(5);
+  await expect(page.locator('.campus-results li').first()).toContainText('Chicago, IL');
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('41.8789');
+  expect(urls.filter(u=>u.includes('41.878'))).toEqual([]);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Cornell University. Change campus'})).toBeFocused();
+});
+test('a campus switch ignores the reply still on its way for the old one',async({page})=>{
+  await setup(page);
+  await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
+  await page.unroute('**/api.open-meteo.com/**');
+  let release;const gate=new Promise(r=>release=r);
+  await page.route('**/api.open-meteo.com/**',async r=>{
+    const ithaca=r.request().url().includes('latitude=42.4');
+    if(ithaca) await gate;
+    const data=response();if(ithaca){data.current.temperature_2m=11;data.current.apparent_temperature=11;}
+    await r.fulfill({json:data}).catch(()=>{});
+  });
+  await page.getByRole('button',{name:'Refresh weather',exact:true}).click();
+  await pickCampus(page,'arizona state','Arizona State University');
+  await expect(page.locator('.hero-place')).toHaveText('Tempe, AZ');
+  release();await page.waitForTimeout(300);
+  await expect(page.locator('.read-v').first()).toHaveText('67°');
+});
+test('when to go: an hour can be chosen and undone',async({page})=>{
+  await setup(page);
+  const card=page.locator('.day-card');
+  await expect(card).toContainText(/Warmest for you now, coldest at \d+ PM\./);
+  await expect(card.locator('li span').nth(1)).toHaveText('1 PM');
+  await card.getByRole('button',{name:/^3 PM, dress for/}).click();
+  await expect(page.locator('.read-k').first()).toHaveText('Forecast');
+  const chosen=await card.getByRole('button',{pressed:true}).locator('strong').innerText();
+  await expect(page.locator('.read-you .read-v')).toHaveText(chosen);
+  await card.getByRole('button',{name:/^Now, dress for/}).click();
+  await expect(page.locator('.read-k').first()).toHaveText('Temperature');
 });

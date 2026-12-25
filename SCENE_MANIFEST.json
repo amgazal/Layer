@@ -46,5 +46,29 @@
     "width": 1800,
     "height": 1350,
     "bytes": 55240
+  },
+  "sky-partly": {
+    "filename": "sky-partly.webp",
+    "width": 1080,
+    "height": 1440,
+    "bytes": 35780
+  },
+  "sky-cloudy": {
+    "filename": "sky-cloudy.webp",
+    "width": 1080,
+    "height": 1440,
+    "bytes": 27452
+  },
+  "sky-rain": {
+    "filename": "sky-rain.webp",
+    "width": 1080,
+    "height": 1440,
+    "bytes": 29356
+  },
+  "sky-snow": {
+    "filename": "sky-snow.webp",
+    "width": 1080,
+    "height": 1440,
+    "bytes": 31310
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "Layer \u2014 Weather You Can Wear",
   "short_name": "Layer",
-  "description": "Personalized weather and outfit guidance for Cornell University.",
+  "description": "Personalized weather and outfit guidance for college campuses across the US.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

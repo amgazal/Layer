@@ -1,12 +1,25 @@
 # Layer
 
-Layer turns Cornell/Ithaca weather into clothing guidance based on your comfort profile, activity, and the weather expected during your outing.
+Layer turns the weather on your campus into clothing guidance, based on your comfort profile, activity, and the weather expected during your outing. It started at Cornell and now covers about 3,100 US colleges.
+
+## Campuses
+
+- Search by name, initials or city, or find the closest schools. The nearby search runs in the browser; the position is not saved or sent anywhere.
+- The choice is saved on the device (`layer:campus:v1`), not in the account, so a new device asks again. Profiles created before campuses could be chosen keep Cornell and see one note about the change.
+- Comfort profiles carry over between campuses, because they describe how temperatures feel to a person rather than a place.
+- Forecasts, times and dates use the campus time zone. The zone is shown when the device is set to a different one.
+- Cornell keeps its own photographs. Other campuses use scenes without landmarks.
+- The list comes from public [IPEDS](https://nces.ed.gov/ipeds/) files (HD2023 and EFFY2023) for active, degree-granting schools with at least 500 students. Online-only programs are left out. `scripts/build-campuses.py` rebuilds it. A school with several sites is listed at the address it reports.
+
+## When to go
+
+The day card shows the dress-for temperature for each of the next 12 hours, using the same calculation as the main recommendation, and points out the driest stretch or the warmest and coldest hours. Tapping an hour plans for it.
 
 [Demo](https://layer.amgazal.com)
 
 ## Weather and trust
 
-Layer uses Open-Meteo current, 15-minute, and hourly **modeled forecasts**. The [official API documentation](https://open-meteo.com/en/docs#minutely_15) identifies NOAA HRRR as the North American 15-minute source. Precipitation and rain are preceding-15-minute totals; Layer converts them to hourly-equivalent rates. The separate showers field is not a native HRRR 15-minute variable, so that field is requested only in current data. These are not rain-gauge observations or independent weather providers.
+Layer uses Open-Meteo current, 15-minute, and hourly **modeled forecasts**. The [official API documentation](https://open-meteo.com/en/docs#minutely_15) identifies NOAA HRRR as the North American 15-minute source. HRRR covers the contiguous states; for campuses in Alaska, Hawaii and the territories the 15-minute values are interpolated from coarser models. Precipitation and rain are preceding-15-minute totals; Layer converts them to hourly-equivalent rates. The separate showers field is not a native HRRR 15-minute variable, so that field is requested only in current data. These are not rain-gauge observations or independent weather providers.
 
 Positive precipitation takes priority over dry weather codes. A second, five-point request checks nearby campus precipitation conservatively. Nearby evidence is labeled **Passing shower around campus**, rather than asserting rain at your exact point. Weak isolated signals are ignored. Short localized showers can still be missed by the model; Layer does not offer radar-level or guaranteed real-time detection.
 
@@ -19,9 +32,9 @@ The header and scenic background describe current conditions, even when planning
 
 ## Location and condition corrections
 
-Campus is the default. **Use my location** explicitly enables a session-only option using one-shot browser geolocation at each weather lookup, never a location watcher. Fixes must be within approximately 8 km of Cornell and report accuracy within 500 m. Otherwise Layer uses campus weather. A valid fix centers the weather request and four nearby probes; there are still only two weather API requests per refresh.
+Campus is the default. **Use my location** explicitly enables a session-only option using one-shot browser geolocation at each weather lookup, never a location watcher. Fixes must be within 8 km (5 miles) of the chosen campus and report accuracy within 500 m. Otherwise Layer says so and uses campus weather. A valid fix centers the weather request and four nearby probes; there are still only two weather API requests per refresh.
 
-Outside Ithaca, Layer explicitly shows Cornell campus weather; denied or inaccurate location fixes also fall back to campus. Coordinates exist only while performing that lookup and are sent to Open-Meteo as necessary to obtain weather. They are not saved to local storage, Supabase, feedback events, or analytics. Precise-location forecast responses remain in memory and reset on reload. The browser/OS and weather provider have their own permission and request handling.
+Coordinates exist only while performing that lookup and are sent to Open-Meteo as necessary to obtain weather. They are not saved to local storage, Supabase, feedback events, or analytics. Precise-location forecast responses remain in memory and reset on reload. The browser/OS and weather provider have their own permission and request handling.
 
 **Conditions look wrong?** offers rain, snow, or dry reports. Reports refresh weather, override current presentation/protection for 15 minutes, and never train the comfort model. Feedback in a session with a report is saved without learning or uploading a research event until the report is cleared. No crowdsourcing or third-party analytics is added.
 

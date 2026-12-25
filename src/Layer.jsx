@@ -1,5 +1,8 @@
 import { buildOuting, outingTemperature } from "./lib/outing";
-import { CACHE_KEY, CAMPUS_POINTS, fetchWeather, readWeatherCache, weatherTrust, weatherFreshness, locateOnce, activeCorrection, correctCurrent } from "./lib/weather-client";
+import { CAMPUS_KEY, CORNELL, isCornell, readCampus } from "./lib/campus";
+import { bestWindow, dayAhead } from "./lib/day";
+import CampusPicker from "./CampusPicker";
+import { CACHE_KEY, campusPoints, fetchWeather, readWeatherCache, weatherTrust, weatherFreshness, locateOnce, activeCorrection, correctCurrent } from "./lib/weather-client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -27,13 +30,9 @@ import {
   exchangeAuthCode,
 } from "./lib/sync";
 
-const CAMPUS = {
-  name: "Ithaca, NY",
-  title: "Cornell University",
-  subtitle: "Ithaca campus",
-  lat: 42.4534,
-  lon: -76.4735,
-};
+function savedCampus() {
+  try { return readCampus(window.localStorage?.getItem(CAMPUS_KEY)); } catch { return null; }
+}
 
 // A lightweight set of nearby campus points catches highly localised showers
 // that can fall between forecast grid cells. The central point still controls
@@ -55,21 +54,30 @@ const BACKGROUNDS = {
   rain: `${ASSET_BASE}backgrounds/rain.webp`,
   snow: `${ASSET_BASE}backgrounds/snow.webp`,
 };
+// Cornell keeps its own photographs. Other campuses get scenes with no landmark
+// in them, so nobody sees a clock tower that isn't theirs.
+const OPEN_SKY = {
+  partly: `${ASSET_BASE}backgrounds/sky-partly.webp`,
+  cloudy: `${ASSET_BASE}backgrounds/sky-cloudy.webp`,
+  rain: `${ASSET_BASE}backgrounds/sky-rain.webp`,
+  snow: `${ASSET_BASE}backgrounds/sky-snow.webp`,
+};
 
 // Keep the scene stable for a whole day while still giving repeat users some
 // visual variety. Weather always wins first: rain, snow and overcast keep their
 // dedicated scenes; clear/partly-cloudy conditions can rotate among the user's
 // own Cornell photographs.
-function sceneSource(category, isDay, rawCode = 0, when = new Date()) {
+function sceneSource(category, isDay, rawCode = 0, when = new Date(), campus = CORNELL) {
   if (category === "clear" && !isDay) return BACKGROUNDS.clearNight;
-  if (category !== "clear") return BACKGROUNDS[category];
+  if (category !== "clear") return isCornell(campus) ? BACKGROUNDS[category] : OPEN_SKY[category];
 
   const code = Number(rawCode);
-  const hour = when.getHours();
+  const hour = Number(when.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: campus.tz }));
 
   // A warm sunset photograph is only used while Open-Meteo still reports
   // daylight, so Layer never shows a sunset in the middle of the night.
   if (hour >= 18 && hour <= 20) return BACKGROUNDS.sunsetCampus;
+  if (!isCornell(campus)) return OPEN_SKY.partly;
   if (code === 2) return BACKGROUNDS.partlyCampus;
 
   // Mainly-clear / clear days alternate between two Cornell scenes by date.
@@ -247,12 +255,18 @@ function asDate(value) {
   return typeof value === "number" ? new Date(value * 1000) : new Date(value);
 }
 
-function formatTime(dateLike) {
-  return asDate(dateLike).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+// Times are always the campus's, and say so when this device is in another zone.
+function campusClock(dateLike, timeZone, options) {
+  return asDate(dateLike).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone, ...options });
 }
-
-function humanDate(dateLike) {
-  return asDate(dateLike).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "America/New_York" });
+function zoneSuffix(date, timeZone) {
+  const wall = (zone) => date.toLocaleString("en-US", { timeZone: zone });
+  if (wall(timeZone) === wall(undefined)) return "";
+  const part = new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "short" }).formatToParts(date).find((p) => p.type === "timeZoneName");
+  return part ? ` ${part.value}` : "";
+}
+function humanDate(dateLike, timeZone) {
+  return asDate(dateLike).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone });
 }
 
 function garmentCategory(label) {
@@ -606,12 +620,14 @@ function Onboarding({
   cloudState,
   onEnableCloud,
   notice = null,
+  campus,
+  onPickCampus,
 }) {
   const [climate, setClimate] = useState(null);
   const [tol, setTol] = useState(null);
   const [allowCloud, setAllowCloud] = useState(false);
   const [showSignIn, setShowSignIn] = useState(false);
-  const canContinue = Boolean(climate && tol);
+  const canContinue = Boolean(climate && tol && campus);
 
   useEffect(() => {
     if (auth?.status === "permanent") setShowSignIn(false);
@@ -680,13 +696,21 @@ function Onboarding({
 
             <h1 className="ob-h">Dress for how it feels to you.</h1>
             <p className="ob-p">
-              Layer turns Cornell weather into a simple outfit recommendation, then gets better from your ratings.
+              Layer turns the weather on your campus into a simple outfit recommendation, then gets better from your ratings.
             </p>
 
             <div className="ob-value-strip" aria-label="How Layer works">
               <span><strong>1</strong> Check the weather</span>
               <span><strong>2</strong> See what to wear</span>
               <span><strong>3</strong> Rate it later</span>
+            </div>
+
+            <div className="ob-q">
+              <span className="ob-l">Where’s your campus?</span>
+              <button type="button" className={`ob-opt ob-campus ${campus ? "on" : ""}`} onClick={onPickCampus}>
+                <span className="ob-opt-l">{campus ? campus.name : "Choose a campus"}</span>
+                <span className="ob-opt-n">{campus ? `${campus.city}, ${campus.state}. Tap to change.` : "Search 3,100 US colleges, or find the closest one"}</span>
+              </button>
             </div>
 
             <div className="ob-q">
@@ -741,7 +765,7 @@ function Onboarding({
             )}
 
             <div className="ob-privacy">
-              No account is required. Layer uses a fixed campus location unless you choose Use my location.
+              No account is required. Layer uses your campus’s location unless you choose Use my location.
             </div>
 
             <button
@@ -848,6 +872,11 @@ export default function Layer() {
 
   // Account identity (anonymous vs signed in), used by the profile panel.
   const [auth, setAuth] = useState(() => currentAuth());
+  // Null until someone chooses. Profiles made before other campuses existed were
+  // all for Cornell, so that stays the fallback and nobody's weather changes.
+  const [chosenCampus, setChosenCampus] = useState(savedCampus);
+  const campus = chosenCampus ?? CORNELL;
+  const [pickerOpen, setPickerOpen] = useState(false);
   useEffect(() => subscribeAuth((a) => { if (mounted.current) setAuth(a); }), []);
 
   const handoffCode = useRef(null);
@@ -1227,6 +1256,20 @@ export default function Layer() {
     }
   }, []);
 
+  const chooseCampus = useCallback((next) => {
+    const saved = readCampus(next);
+    setPickerOpen(false);
+    if (!saved) return;
+    storageSet(CAMPUS_KEY, JSON.stringify(saved));
+    setChosenCampus(saved);
+    if (saved.id === campus.id) return;
+    // Nothing from the previous campus may appear under the new name.
+    weatherRequest.current?.abort();
+    weatherSnapshot.current = null;
+    setWx(null); setWeatherUpdatedAt(null); setWeatherRefreshing(true);
+    setPreciseMode(false); setLocationNotice(null); setCorrection(null); setDepartAt(null);
+  }, [campus.id]);
+
   const loadWeather = useCallback(async (force = false) => {
     // Single flight includes JSON decoding; focus/pageshow/manual calls coalesce.
     if (weatherRequest.current) return;
@@ -1237,26 +1280,26 @@ export default function Layer() {
     try {
       if (!weatherSnapshot.current) {
         const stored = await storageGet(CACHE_KEY);
-        const cached = readWeatherCache(stored?.value);
+        const cached = readWeatherCache(stored?.value, Date.now(), campus.id);
         if (cached && !preciseMode && mounted.current) {
           weatherSnapshot.current = cached;
           setWx(cached.data); setWeatherUpdatedAt(cached.at); setWxState('cached');
         }
       }
-      const location = preciseMode ? await locateOnce() : null;
+      const location = preciseMode ? await locateOnce(undefined, campus) : null;
       const points = location?.points;
       if (ctrl.signal.aborted) return;
       if (preciseMode) setLocationNotice(location.issue === 'outside'
-        ? 'Layer supports the Ithaca area. Showing Cornell campus weather.'
-        : location.issue ? 'Location unavailable. Using Cornell campus weather.' : null);
+        ? `You’re more than 5 miles from ${campus.name}, so this is still campus weather.`
+        : location.issue ? 'Location unavailable. Using campus weather.' : null);
       timer = setTimeout(() => ctrl.abort(), 10000);
-      const payload = await fetchWeather({ points: points ?? CAMPUS_POINTS, signal: ctrl.signal, precise: !!points });
+      const payload = await fetchWeather({ campus, points: points ?? campusPoints(campus), signal: ctrl.signal, precise: !!points });
       if (!mounted.current || ctrl.signal.aborted) return;
       const at = Date.now();
       weatherSnapshot.current = { at, data: payload };
       setWx(payload); setWeatherUpdatedAt(at); setNow(new Date(at)); setWxState('live');
       // Precise lookups remain session-only, including their returned forecast.
-      if (!points) await storageSet(CACHE_KEY, JSON.stringify({ at, data: payload }));
+      if (!points) await storageSet(CACHE_KEY, JSON.stringify({ at, campus: campus.id, data: payload }));
     } catch {
       if (!mounted.current || weatherRequest.current !== ctrl) return;
       setWxState(weatherSnapshot.current ? 'failed' : 'unavailable');
@@ -1265,7 +1308,7 @@ export default function Layer() {
       if (weatherRequest.current === ctrl) weatherRequest.current = null;
       if (mounted.current && !weatherRequest.current) setWeatherRefreshing(false);
     }
-  }, [preciseMode]);
+  }, [preciseMode, campus]);
 
   useEffect(() => { loadWeather(); return () => { weatherRequest.current?.abort(); weatherRequest.current = null; }; }, [loadWeather]);
 
@@ -1435,7 +1478,7 @@ export default function Layer() {
     const outingWetLevel = Math.max(cond.wetLevel || 0, laterWetLevel, plan.maxPrecip >= 45 ? 1 : 0);
     const snowSoon = !cond.snow && laterConditions.some((condition) => condition.snow);
     const heavyRainSoon = !snowSoon && cond.wetLevel < 3 && outingWetLevel >= 3;
-    const rainSoon = !cond.wet && !snowSoon && !heavyRainSoon && (
+    const rainSoon = !cond.wet && !cond.snow && !snowSoon && !heavyRainSoon && (
       outingWetLevel > 0 || plan.maxPrecip >= 45
     );
 
@@ -1481,7 +1524,7 @@ export default function Layer() {
           ? "Rain protection needed."
           : outingWetLevel >= 3
             ? "Pack a waterproof layer."
-            : outingWetLevel > 0
+            : outingWetLevel > 0 && !cond.snow
               ? "Pack rain protection."
               : baseBand.sub,
       layers: weatherLayers,
@@ -1551,6 +1594,9 @@ export default function Layer() {
       isDay,
     };
   }, [plan, model, activity, cycling, duration, departAt]);
+
+  const day = useMemo(() => trust === 'unavailable' ? [] : dayAhead(displayWeather, model, { duration, activity, cycling }, now.getTime()),
+    [displayWeather, model, duration, activity, cycling, now, trust]);
 
   const metric = useMemo(() => {
     const usable = model.history.filter((h) => h.followed !== "no");
@@ -1636,6 +1682,9 @@ export default function Layer() {
     return () => clearTimeout(id);
   }, [accountNotice]);
 
+  const formatTime = (value) => campusClock(value, campus.tz);
+  const picker = pickerOpen && <CampusPicker current={chosenCampus} onChoose={chooseCampus} onClose={() => setPickerOpen(false)} />;
+
   if (!ready || auth.status === "checking") return <LoadingScreen />;
   if (authExchangeBusy || restoreStatus === "pending") {
     return <LoadingScreen message="Loading your saved Layer profile…" />;
@@ -1646,7 +1695,10 @@ export default function Layer() {
   </main></div>;
   if (!model.seeded) {
     return (
+      <>
       <Onboarding
+        campus={chosenCampus}
+        onPickCampus={() => setPickerOpen(true)}
         onDone={seed}
         cloudAvailable={cloudState !== "local"}
         auth={auth}
@@ -1654,6 +1706,8 @@ export default function Layer() {
         onEnableCloud={connectCloud}
         notice={accountNotice}
       />
+      {picker}
+      </>
     );
   }
   if (!plan || !result) {
@@ -1677,10 +1731,17 @@ export default function Layer() {
   );
   const scene = {
     key: liveCond.category,
-    src: sceneSource(liveCond.category, liveIsDay, liveWeatherCode, now) ?? scenicByCode(liveWeatherCode).src,
+    src: sceneSource(liveCond.category, liveIsDay, liveWeatherCode, now, campus) ?? scenicByCode(liveWeatherCode).src,
   };
-  const todayText = humanDate(now);
-  const timeText = formatTime(now);
+  const todayText = humanDate(now, campus.tz);
+  const timeText = formatTime(now) + zoneSuffix(now, campus.tz);
+  const hourLabel = (ms) => campusClock(new Date(ms), campus.tz, { minute: undefined });
+  const best = bestWindow(day);
+  const slotTime = (slot) => slot.at == null ? "now" : hourLabel(slot.start);
+  const bestText = !best ? "It feels much the same all day."
+    : best.kind === "wet" ? "Rain or snow is likely whenever you go."
+    : best.kind === "dry" ? (best.from === best.to ? `Driest if you leave ${best.from.at == null ? "now" : `at ${slotTime(best.from)}`}.` : `Driest if you leave between ${slotTime(best.from)} and ${slotTime(best.to)}.`)
+    : `Warmest for you ${best.high.at == null ? "now" : `at ${slotTime(best.high)}`}, coldest ${best.low.at == null ? "now" : `at ${slotTime(best.low)}`}.`;
   const accent = result.band.accent;
   const ratingCount = model.history.length;
   const learningLabel = ratingCount === 0 ? "Starting profile" : "Learning from your feedback";
@@ -1740,7 +1801,7 @@ export default function Layer() {
       <div className="app-shell">
         <header className="topbar">
           <div className="campus-id">
-            <div className="campus-line"><MapPin size={14} strokeWidth={2.4} /><span>{CAMPUS.title}</span><small>{wx.locationLabel || "Campus"}</small></div>
+            <div className="campus-line"><button type="button" className="campus-switch" aria-label={`${campus.name}. Change campus`} onClick={() => setPickerOpen(true)}><MapPin size={14} strokeWidth={2.4} /><span>{campus.name}</span><ChevronDown size={14} /></button><small>{wx.locationLabel || "Campus"}</small></div>
           </div>
           <div className="top-actions">
             
@@ -1771,7 +1832,7 @@ export default function Layer() {
         <main className="content-grid">
           <section className="hero">
             <div className="hero-meta">
-              <div className="hero-place">{CAMPUS.name}</div>
+              <div className="hero-place">{campus.city}, {campus.state}</div>
               <div className="hero-date" role="status" aria-live="polite">{todayText} <span className="dot" /> {timeText} <span className="dot" /> <span className="cond-inline">{ConditionIcon ? <ConditionIcon size={15} strokeWidth={2.2} /> : null}{conditionText}</span></div>
             </div>
             <h1 className="verdict">{result.band.verdict}</h1>
@@ -1798,7 +1859,8 @@ export default function Layer() {
               <button className="weather-link" onClick={() => { setLocationNotice(null); setPreciseMode(v => !v); }}>{preciseMode ? 'Use campus location' : 'Use my location'}</button>
               <button className="weather-link" aria-expanded={correctionOpen} onClick={() => setCorrectionOpen(v => !v)}>Conditions look wrong?</button>
             </div>
-            {locationNotice && <p role="status">{locationNotice}</p>}
+            {locationNotice && <p role="status">{locationNotice}{preciseMode && /miles/.test(locationNotice) && <> <button className="weather-link" onClick={() => setPickerOpen(true)}>Change campus</button></>}</p>}
+            {!chosenCampus && <p className="trust-note">Layer now works at colleges across the US. This is the weather at Cornell. <button className="weather-link" onClick={() => setPickerOpen(true)}>Change campus</button> <button className="weather-link" onClick={() => chooseCampus(CORNELL)}>Keep Cornell</button></p>}
             {correctionOpen && <div className="chips">{[['rain','Raining here'],['snow','Snowing here'],['dry','Dry here']].map(([kind,label]) => <button className="chip" key={kind} onClick={() => reportConditions(kind)}>{label}</button>)}</div>}
             {correctionActive && <p className="trust-note" role="status">Your report applies for 15 minutes on this device. <button className="weather-link" onClick={() => setCorrection(null)}>Clear report</button></p>}
           </section>
@@ -1906,6 +1968,27 @@ export default function Layer() {
               </div>
             )}
           </section>
+
+          {day.length > 2 && <section className="card glass main-card day-card" aria-labelledby="day-title">
+            <h2 className="card-h" id="day-title">When to go</h2>
+            <p className="card-sub">{bestText}</p>
+            <ol className="day-strip" tabIndex={0} aria-label="Dress-for temperature by departure time">
+              {day.map((slot) => {
+                const slotCond = decodeWeather(slot.code, slot.isDay ? 1 : 0, slot.rate);
+                const SlotIcon = slotCond.Icon || Cloud;
+                const on = slot.at === departAt;
+                return <li key={slot.at ?? "now"}><button type="button" aria-pressed={on} className={`day-slot${on ? " on" : ""}${slot.wet ? " wet" : ""}`}
+                  aria-label={`${slot.at == null ? "Now" : hourLabel(slot.start)}, dress for ${slot.temperature}°, ${slotCond.label}${slot.wet && !slotCond.wet && !slotCond.snow ? ", rain possible while you’re out" : ""}`}
+                  onClick={() => setDepartAt(slot.at)}>
+                  <span>{slot.at == null ? "Now" : hourLabel(slot.start)}</span>
+                  <SlotIcon size={20} strokeWidth={2} aria-hidden="true" />
+                  <strong>{slot.temperature}°</strong>
+                  {slot.wet && <Umbrella size={13} strokeWidth={2.4} aria-hidden="true" />}
+                </button></li>;
+              })}
+            </ol>
+            <p className="card-sub">Each number is what to dress for if you leave then. Tap one to plan for it.</p>
+          </section>}
 
           <section className="card glass main-card activity-card">
             <div className="card-head activity-head">
@@ -2206,6 +2289,7 @@ export default function Layer() {
           </section>
         </div>
       , document.body)}
+      {picker}
     </div>
   );
 }
@@ -2214,6 +2298,40 @@ const css = `
 .unavailable { width:min(480px, calc(100% - 32px)); }
 .weather-controls { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:12px; }
 .weather-link { background:transparent; border:0; color:inherit; text-decoration:underline; text-underline-offset:4px; cursor:pointer; padding:8px 0; min-height:44px; }
+.campus-switch { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 10px 0 0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; border-radius:10px; }
+.campus-switch:hover span { text-decoration:underline; text-underline-offset:4px; }
+.campus-switch svg { flex:none; }
+.ob-campus { width:100%; text-align:left; }
+.day-strip { display:flex; gap:6px; margin:14px -6px 10px; padding:4px 6px 10px; list-style:none; overflow-x:auto; overscroll-behavior-x:contain; touch-action:pan-x pan-y; scrollbar-width:thin; }
+.day-strip li { flex:1 0 58px; }
+.day-slot { width:100%; min-height:106px; display:grid; grid-template-rows:auto auto auto 14px; justify-items:center; align-content:start; gap:7px; padding:11px 4px 8px; border:1px solid transparent; border-radius:16px; background:rgba(255,255,255,.62); color:#243349; font:inherit; font-size:12.5px; white-space:nowrap; cursor:pointer; }
+.day-slot strong { font-family:'Outfit',sans-serif; font-size:20px; line-height:1; }
+.day-slot.wet svg:last-child { color:#1D5C93; }
+.day-slot:hover { border-color:#8FA1B5; }
+.day-slot.on { background:#172538; color:#fff; }
+.day-slot.on.wet svg:last-child { color:#A9D4F7; }
+.campus-dialog { width:min(520px, calc(100% - 24px)); max-width:none; max-height:min(680px, calc(100dvh - 32px)); margin:min(9vh,80px) auto auto; padding:0; border:0; border-radius:24px; background:#fff; color:#112033; box-shadow:0 30px 80px rgba(4,12,24,.45); font-family:'Instrument Sans',system-ui,sans-serif; }
+.campus-dialog::backdrop { background:rgba(5,14,27,.62); }
+.campus-panel { padding:22px 22px 18px; }
+.campus-head { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.campus-head h2 { margin:0; font-family:'Outfit',sans-serif; font-size:25px; letter-spacing:-.02em; }
+.campus-close { display:grid; place-items:center; width:44px; height:44px; margin:-6px -8px 0 0; border:0; border-radius:99px; background:none; color:inherit; cursor:pointer; }
+.campus-close:hover { background:#EEF2F6; }
+.campus-search { display:flex; align-items:center; gap:10px; margin:14px 0 10px; padding:0 14px; border:1.5px solid #7A8798; border-radius:14px; }
+.campus-search:focus-within { border-color:#172538; box-shadow:0 0 0 3px rgba(224,163,46,.42); }
+.campus-search input:focus, .campus-search input:focus-visible { outline:none !important; box-shadow:none; }
+.campus-search input { flex:1; min-width:0; min-height:50px; border:0; outline:0; background:none; color:inherit; font:inherit; font-size:16px; }
+.campus-near { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0; border:0; background:none; color:#1D4F80; font:inherit; font-weight:600; cursor:pointer; }
+.campus-near:disabled { color:#5C6B7E; cursor:default; }
+.campus-status { min-height:20px; margin:6px 0; color:#4C5B70; font-size:14px; }
+.campus-retry { border:0; background:none; padding:8px 0; color:#1D4F80; font:inherit; text-decoration:underline; cursor:pointer; }
+.campus-results { list-style:none; margin:0 -8px; padding:0; }
+.campus-results button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:14px; min-height:56px; padding:8px 12px; border:0; border-radius:12px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.campus-results li + li button { box-shadow:inset 0 1px #E6EBF0; }
+.campus-results button:hover { background:#EEF2F6; }
+.campus-results strong, .campus-results span small { display:block; font-weight:600; }
+.campus-results small { color:#4C5B70; font-size:13.5px; font-weight:400 !important; flex:none; }
+.campus-note { margin:14px 0 0; color:#4C5B70; font-size:12.5px; line-height:1.45; }
 .trust-note { font-size:14px; line-height:1.5; padding:12px; background:rgba(10,22,38,.6); border-radius:12px; }
 
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Instrument+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap');
@@ -3070,6 +3188,7 @@ label:has(input:focus-visible) {
   .hero { order: 1; padding-right: 0; }
   .wear-card { order: 2; }
   .compact-planner { position: static; order: 3; }
+  .day-card { order: 3; }
   .activity-card { order: 4; }
   .threat-card { order: 5; }
   .feedback-card { order: 6; }

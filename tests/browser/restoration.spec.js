@@ -153,6 +153,10 @@ for(const width of [320,375,393,430,768,1024,1440])test(`auth surfaces fit ${wid
 test('a confirmed-empty signed-in account saves setup to the account without anonymous opt-in',async({page})=>{
   await setup(page);
   await signIn(page);await page.evaluate(()=>account.release());
+  await page.getByRole('button',{name:/Choose a campus/}).click();
+  await page.getByRole('searchbox').fill('cornell');
+  await expect(page.getByRole('dialog').getByRole('button',{name:/^Cornell University/})).toBeVisible();
+  await page.keyboard.press('Enter');
   await page.getByRole('button',{name:'Four seasons'}).click();
   await page.getByRole('button',{name:'About the same',exact:true}).click();
   await page.getByRole('button',{name:'See my recommendation'}).click();

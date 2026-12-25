@@ -38,7 +38,7 @@ try {
   await page.waitForFunction(before=>JSON.parse(localStorage.getItem('layer:wx-cache:v8')).at>before,before);
   pass('manual weather refresh');
   await page.getByRole('button',{name:'Use my location',exact:true}).click();
-  await visible(page.getByText('Location unavailable. Using Cornell campus weather.',{exact:true}));pass('denied location fallback');
+  await visible(page.getByText('Location unavailable. Using campus weather.',{exact:true}));pass('denied location fallback');
   await page.getByRole('button',{name:'Use campus location',exact:true}).click();
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({latitude:42.454321,longitude:-76.475678,accuracy:30});

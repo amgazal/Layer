@@ -1,4 +1,5 @@
 import { rainSignalFromLocation, campusRainConsensus } from './weather';
+import { CORNELL, isCornell, nearCampus } from './campus';
 
 export const CACHE_KEY = 'layer:wx-cache:v8'; // v7 may contain synthetic weather
 export const STALE_MS = 15 * 60_000;
@@ -6,6 +7,8 @@ export const STALE_MS = 15 * 60_000;
 export const SOURCE_STALE_MS = 30 * 60_000;
 export const MAX_CACHE_MS = 24 * 60 * 60_000;
 export const CAMPUS_POINTS = [[42.4534,-76.4735],[42.4603,-76.478],[42.448,-76.463],[42.446,-76.482],[42.461,-76.465]];
+const around = (lat, lon) => [[lat,lon],[lat+.006,lon],[lat-.006,lon],[lat,lon+.008],[lat,lon-.008]];
+export const campusPoints = campus => isCornell(campus) ? CAMPUS_POINTS : around(campus.lat, campus.lon);
 export const timeMs = value => typeof value === 'number' ? value * 1000 : Date.parse(value);
 const finite = v => typeof v === 'number' && Number.isFinite(v);
 export function usableWeather(data) {
@@ -14,10 +17,11 @@ export function usableWeather(data) {
     && c.apparent >= -100 && c.apparent <= 160 && Number.isFinite(timeMs(c.time))
     && Array.isArray(data.hourly?.time) && data.hourly.time.length > 0;
 }
-export function readWeatherCache(raw, now = Date.now()) {
+export function readWeatherCache(raw, now = Date.now(), campusId = CORNELL.id) {
   try {
     const cached = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!finite(cached?.at) || cached.at > now || now - cached.at > MAX_CACHE_MS || !usableWeather(cached.data)) return null;
+    if ((cached.campus ?? CORNELL.id) !== campusId) return null;
     if (now - timeMs(cached.data.current.time) > MAX_CACHE_MS) return null;
     return cached;
   } catch { return null; }
@@ -36,44 +40,42 @@ export function weatherFreshness(updatedAt, now, trust, refreshing, failed) {
   const minutes = Math.max(0, Math.floor((now - updatedAt) / 60_000));
   return minutes < 1 ? 'Updated now' : `Updated ${minutes} min ago`;
 }
-export function locationIssue(coords) {
+export function locationIssue(coords, campus = CORNELL) {
   const { latitude: lat, longitude: lon, accuracy } = coords ?? {};
   if (![lat, lon, accuracy].every(finite) || accuracy < 0 || accuracy > 500) return 'unavailable';
-  return Math.hypot((lat - 42.4534) * 111, (lon + 76.4735) * 82) > 8 ? 'outside' : null;
+  return nearCampus(campus, { lat, lon }) ? null : 'outside';
 }
-export function precisePoints(coords) {
-  const { latitude: lat, longitude: lon, accuracy } = coords ?? {};
-  if (locationIssue(coords)) return null;
-  // Cornell/Ithaca only, approximately 8 km from central campus.
-  const km = Math.hypot((lat - 42.4534) * 111, (lon + 76.4735) * 82);
-  if (km > 8) return null;
-  return [[lat,lon],[lat+.006,lon],[lat-.006,lon],[lat,lon+.008],[lat,lon-.008]];
+export function precisePoints(coords, campus = CORNELL) {
+  return locationIssue(coords, campus) ? null : around(coords.latitude, coords.longitude);
 }
-export function locateOnce(geolocation = globalThis.navigator?.geolocation) {
+export function readPosition(geolocation = globalThis.navigator?.geolocation) {
   return new Promise(resolve => {
-    if (!geolocation) return resolve({ points: null, issue: 'unavailable' });
-    geolocation.getCurrentPosition(p => resolve({ points: precisePoints(p.coords), issue: locationIssue(p.coords) }), () => resolve({ points: null, issue: 'unavailable' }),
-      { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 });
+    if (!geolocation) return resolve(null);
+    geolocation.getCurrentPosition(p => resolve(p.coords), () => resolve(null), { enableHighAccuracy: false, maximumAge: 0, timeout: 8000 });
   });
 }
-export function forecastUrl(points, probe = false) {
+export async function locateOnce(geolocation, campus = CORNELL) {
+  const coords = await readPosition(geolocation);
+  return { points: precisePoints(coords, campus), issue: locationIssue(coords, campus) };
+}
+export function forecastUrl(points, probe = false, timezone = CORNELL.tz) {
   const params = new URLSearchParams({
     latitude: points.map(p => p[0]).join(','), longitude: points.map(p => p[1]).join(','),
     current: probe ? 'weather_code,precipitation,rain,showers' : 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,precipitation,rain,showers,is_day',
     minutely_15: probe ? 'weather_code,precipitation,rain' : 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,precipitation,rain,is_day',
-    temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone: 'America/New_York', timeformat: 'unixtime',
+    temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', timezone, timeformat: 'unixtime',
     past_minutely_15: '2', forecast_minutely_15: probe ? '2' : '96', forecast_days: '2',
   });
   if (!probe) params.set('hourly', 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_gusts_10m,precipitation,precipitation_probability,is_day');
   return `https://api.open-meteo.com/v1/forecast?${params}`;
 }
-export async function fetchWeather({ points = CAMPUS_POINTS, signal, fetcher = fetch, precise = false } = {}) {
+export async function fetchWeather({ campus = CORNELL, points = campusPoints(campus), signal, fetcher = fetch, precise = false } = {}) {
   const read = async url => {
     const response = await fetcher(url, { signal, referrerPolicy: 'no-referrer' });
     if (!response.ok) throw new Error('Weather unavailable');
     return response.json();
   };
-  const [main, probe] = await Promise.allSettled([read(forecastUrl([points[0]])), read(forecastUrl(points, true))]);
+  const [main, probe] = await Promise.allSettled([read(forecastUrl([points[0]], false, campus.tz)), read(forecastUrl(points, true, campus.tz))]);
   if (main.status !== 'fulfilled') throw main.reason;
   const data = main.value;
   const c = data.current;
