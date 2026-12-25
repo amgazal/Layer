@@ -8,7 +8,7 @@ Layer turns the weather on your campus into clothing guidance, based on your com
 - The choice is saved on the device (`layer:campus:v1`), not in the account, so a new device asks again. Profiles created before campuses could be chosen keep Cornell and see one note about the change.
 - Comfort profiles carry over between campuses, because they describe how temperatures feel to a person rather than a place.
 - Forecasts, times and dates use the campus time zone. The zone is shown when the device is set to a different one.
-- Cornell keeps its own photographs. Other campuses use scenes without landmarks.
+- **Seasonal backgrounds.** On a dry day, the scene behind the outfit is a landscape from the school's part of the country in the current season: Vermont in October, Texas bluebonnets in April, Lake Superior in January. Cornell mixes in its own campus photographs. Rain, snow and night keep their own scenes, and a snowy photograph never appears on a warm day. The place and photographer are named on the page, since the photo shows the region and not the campus.
 - The list comes from public [IPEDS](https://nces.ed.gov/ipeds/) files (HD2023 and EFFY2023) for active, degree-granting schools with at least 500 students. Online-only programs are left out. `scripts/build-campuses.py` rebuilds it. A school with several sites is listed at the address it reports.
 
 ## When to go
@@ -87,3 +87,5 @@ GitHub Actions checks dependencies, units, build and browser behavior. The relat
 ## Attribution
 
 Weather data from [Open-Meteo](https://open-meteo.com/), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Layer adapts the data into personalized outfit guidance. Attribution is also available under Profile & account → About Layer.
+
+The regional landscapes come from Wikimedia Commons. Photographers, sources and licenses are in [CREDITS.md](public/backgrounds/places/CREDITS.md).

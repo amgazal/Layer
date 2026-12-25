@@ -256,6 +256,8 @@ test('another campus gets its own weather, clock and scene, and is remembered',a
   await expect(page.locator('.hero-place')).toHaveText('Berkeley, CA');
   await expect(page.locator('.hero-date')).toContainText('9:00 AM PDT');
   await expect(page.getByText('Wear this',{exact:true})).toBeVisible();
+  await expect(page.locator('.scene-place')).toContainText('California');
+  await expect(page.locator('.scene-image')).toHaveAttribute('style',/backgrounds\/places\/california-/);
   const last=asked.at(-1);
   expect(last.get('timezone')).toBe('America/Los_Angeles');
   expect(last.get('latitude')).toMatch(/^37\.87/);

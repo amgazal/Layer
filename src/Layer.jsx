@@ -1,5 +1,6 @@
 import { buildOuting, outingTemperature } from "./lib/outing";
 import { CAMPUS_KEY, CORNELL, isCornell, readCampus } from "./lib/campus";
+import { placePhoto, seasonAt } from "./lib/places";
 import { bestWindow, dayAhead } from "./lib/day";
 import CampusPicker from "./CampusPicker";
 import { CACHE_KEY, campusPoints, fetchWeather, readWeatherCache, weatherTrust, weatherFreshness, locateOnce, activeCorrection, correctCurrent } from "./lib/weather-client";
@@ -63,25 +64,31 @@ const OPEN_SKY = {
   snow: `${ASSET_BASE}backgrounds/sky-snow.webp`,
 };
 
-// Keep the scene stable for a whole day while still giving repeat users some
-// visual variety. Weather always wins first: rain, snow and overcast keep their
-// dedicated scenes; clear/partly-cloudy conditions can rotate among the user's
-// own Cornell photographs.
-function sceneSource(category, isDay, rawCode = 0, when = new Date(), campus = CORNELL) {
-  if (category === "clear" && !isDay) return BACKGROUNDS.clearNight;
-  if (category !== "clear") return isCornell(campus) ? BACKGROUNDS[category] : OPEN_SKY[category];
+// Weather wins first: rain, snow and night keep their dedicated scenes. Dry
+// daytime conditions show the season, using Cornell's own photographs at Cornell
+// and a credited regional landscape everywhere else.
+function sceneSource(category, isDay, rawCode = 0, when = new Date(), campus = CORNELL, tempF) {
+  const fixed = src => ({ src, photo: null });
+  if (category === "clear" && !isDay) return fixed(BACKGROUNDS.clearNight);
+  if (category === "rain" || category === "snow") return fixed(isCornell(campus) ? BACKGROUNDS[category] : OPEN_SKY[category]);
 
-  const code = Number(rawCode);
-  const hour = Number(when.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: campus.tz }));
+  const photo = placePhoto(campus, when, tempF);
+  const place = photo && { src: ASSET_BASE + photo.file, photo };
+  if (category !== "clear") return isCornell(campus) ? fixed(BACKGROUNDS[category]) : place ?? fixed(OPEN_SKY[category]);
 
   // A warm sunset photograph is only used while Open-Meteo still reports
   // daylight, so Layer never shows a sunset in the middle of the night.
-  if (hour >= 18 && hour <= 20) return BACKGROUNDS.sunsetCampus;
-  if (!isCornell(campus)) return OPEN_SKY.partly;
-  if (code === 2) return BACKGROUNDS.partlyCampus;
+  const hour = Number(when.toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: campus.tz }));
+  if (hour >= 18 && hour <= 20) return fixed(BACKGROUNDS.sunsetCampus);
+  if (!isCornell(campus)) return place ?? fixed(OPEN_SKY.partly);
 
-  // Mainly-clear / clear days alternate between two Cornell scenes by date.
-  return when.getDate() % 2 === 0 ? BACKGROUNDS.clearCampus : BACKGROUNDS.clear;
+  // Cornell: blossoms in spring, the campus in summer, and the region's color or
+  // snow on alternate days the rest of the year.
+  const season = seasonAt(when, campus.tz);
+  if (season === "winter" && place) return place;
+  if (season === "autumn" && place && when.getDate() % 2) return place;
+  if (Number(rawCode) === 2) return fixed(BACKGROUNDS.partlyCampus);
+  return fixed(season === "spring" ? BACKGROUNDS.clear : BACKGROUNDS.clearCampus);
 }
 const RAIN_VIDEO = `${ASSET_BASE}backgrounds/rain-loop.mp4`;
 
@@ -1731,8 +1738,9 @@ export default function Layer() {
   );
   const scene = {
     key: liveCond.category,
-    src: sceneSource(liveCond.category, liveIsDay, liveWeatherCode, now, campus) ?? scenicByCode(liveWeatherCode).src,
+    ...sceneSource(liveCond.category, liveIsDay, liveWeatherCode, now, campus, displayWeather?.current?.actual),
   };
+  scene.src ??= scenicByCode(liveWeatherCode).src;
   const todayText = humanDate(now, campus.tz);
   const timeText = formatTime(now) + zoneSuffix(now, campus.tz);
   const hourLabel = (ms) => campusClock(new Date(ms), campus.tz, { minute: undefined });
@@ -1797,7 +1805,7 @@ export default function Layer() {
           <source src={RAIN_VIDEO} type="video/mp4" />
         </video>
       )}
-      <div className="backdrop" />
+      <div className={`backdrop${scene.photo ? " over-photo" : ""}`} />
       <div className="app-shell">
         <header className="topbar">
           <div className="campus-id">
@@ -2146,9 +2154,8 @@ export default function Layer() {
               </div>
             )}
           </section>
-
-
         </main>
+        {scene.photo && <p className="scene-place"><a href={scene.photo.source} target="_blank" rel="noreferrer">{scene.photo.place}<span className="sr-only"> (background photograph)</span></a>. Photo: {scene.photo.author}, {scene.photo.license}</p>}
       </div>
 
       {profileOpen && typeof document !== "undefined" && createPortal(
@@ -2285,6 +2292,10 @@ export default function Layer() {
                 {" under "}<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>.
                 Layer adapts it into personalized outfit guidance.
               </span>
+              {scene.photo && <span>
+                Background: {scene.photo.place}, photographed by <a href={scene.photo.source} target="_blank" rel="noreferrer">{scene.photo.author}</a>
+                {" ("}{scene.photo.license}{", cropped). "}<a href={`${ASSET_BASE}backgrounds/places/CREDITS.md`} target="_blank" rel="noreferrer">All photo credits</a>
+              </span>}
             </div>
           </section>
         </div>
@@ -2362,6 +2373,8 @@ const css = `
   transform: scale(1.012);
   will-change: opacity, transform;
 }
+.scene-place { justify-self: center; width: fit-content; max-width: 100%; margin: 16px auto 0; padding: 8px 16px; border-radius: 12px; background: rgba(9, 20, 35, .72); color: #F2F6FF; font-size: 12.5px; line-height: 1.4; text-align: center; }
+.scene-place a { color: inherit; font-weight: 600; text-underline-offset: 2px; }
 @keyframes sceneIn {
   from { opacity: 0; transform: scale(1.028); }
   to { opacity: 1; transform: scale(1.012); }
@@ -3168,6 +3181,12 @@ label:has(input:focus-visible) {
   .scene-image { transform: none; }
 }
 
+/* Landscape photographs can have a white sky right behind the headline. The shade
+   covers the text and lifts away from it, keeping every line at 4.5:1 or more. */
+.lyr .backdrop.over-photo { background: linear-gradient(180deg, rgba(7,20,36,.66) 0%, rgba(7,20,36,.66) 420px, rgba(7,20,36,.42) 640px, rgba(7,20,36,.6) 100%); }
+@media (min-width: 900px) {
+  .lyr .backdrop.over-photo { background: linear-gradient(90deg, rgba(7,20,36,.68) 0%, rgba(7,20,36,.68) 58%, rgba(7,20,36,.2) 86%, rgba(7,20,36,.2) 100%), linear-gradient(180deg, rgba(7,20,36,.3) 0%, rgba(7,20,36,0) 90px); }
+}
 @media (prefers-contrast: more) {
   .weather-clear .backdrop,
   .weather-cloudy .backdrop,

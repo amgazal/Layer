@@ -70,5 +70,173 @@
     "width": 1080,
     "height": 1440,
     "bytes": 31310
+  },
+  "places/alaska-autumn": {
+    "filename": "places/alaska-autumn.webp",
+    "width": 1344,
+    "height": 754,
+    "bytes": 173926
+  },
+  "places/alaska-summer": {
+    "filename": "places/alaska-summer.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 258974
+  },
+  "places/california-autumn": {
+    "filename": "places/california-autumn.webp",
+    "width": 663,
+    "height": 887,
+    "bytes": 54324
+  },
+  "places/california-spring": {
+    "filename": "places/california-spring.webp",
+    "width": 1350,
+    "height": 825,
+    "bytes": 244534
+  },
+  "places/california-winter": {
+    "filename": "places/california-winter.webp",
+    "width": 596,
+    "height": 887,
+    "bytes": 122332
+  },
+  "places/desert": {
+    "filename": "places/desert.webp",
+    "width": 1334,
+    "height": 877,
+    "bytes": 355826
+  },
+  "places/gulf": {
+    "filename": "places/gulf.webp",
+    "width": 860,
+    "height": 843,
+    "bytes": 25502
+  },
+  "places/hawaii": {
+    "filename": "places/hawaii.webp",
+    "width": 1315,
+    "height": 887,
+    "bytes": 115954
+  },
+  "places/midwest-autumn": {
+    "filename": "places/midwest-autumn.webp",
+    "width": 1184,
+    "height": 887,
+    "bytes": 177890
+  },
+  "places/midwest-summer": {
+    "filename": "places/midwest-summer.webp",
+    "width": 1184,
+    "height": 887,
+    "bytes": 218848
+  },
+  "places/midwest-winter": {
+    "filename": "places/midwest-winter.webp",
+    "width": 1344,
+    "height": 885,
+    "bytes": 55292
+  },
+  "places/mountain-autumn": {
+    "filename": "places/mountain-autumn.webp",
+    "width": 895,
+    "height": 1347,
+    "bytes": 307314
+  },
+  "places/mountain-summer": {
+    "filename": "places/mountain-summer.webp",
+    "width": 1344,
+    "height": 775,
+    "bytes": 217598
+  },
+  "places/mountain-winter": {
+    "filename": "places/mountain-winter.webp",
+    "width": 1334,
+    "height": 877,
+    "bytes": 325562
+  },
+  "places/northeast-autumn": {
+    "filename": "places/northeast-autumn.webp",
+    "width": 1344,
+    "height": 838,
+    "bytes": 160172
+  },
+  "places/northeast-spring": {
+    "filename": "places/northeast-spring.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 279144
+  },
+  "places/northeast-summer": {
+    "filename": "places/northeast-summer.webp",
+    "width": 1184,
+    "height": 887,
+    "bytes": 155686
+  },
+  "places/northeast-winter": {
+    "filename": "places/northeast-winter.webp",
+    "width": 1184,
+    "height": 887,
+    "bytes": 182372
+  },
+  "places/northwest-autumn": {
+    "filename": "places/northwest-autumn.webp",
+    "width": 590,
+    "height": 887,
+    "bytes": 107818
+  },
+  "places/northwest-spring": {
+    "filename": "places/northwest-spring.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 100776
+  },
+  "places/northwest-summer": {
+    "filename": "places/northwest-summer.webp",
+    "width": 1339,
+    "height": 887,
+    "bytes": 200582
+  },
+  "places/plains-autumn": {
+    "filename": "places/plains-autumn.webp",
+    "width": 1344,
+    "height": 851,
+    "bytes": 169002
+  },
+  "places/plains-spring": {
+    "filename": "places/plains-spring.webp",
+    "width": 1184,
+    "height": 887,
+    "bytes": 129854
+  },
+  "places/plains-summer": {
+    "filename": "places/plains-summer.webp",
+    "width": 1344,
+    "height": 856,
+    "bytes": 144548
+  },
+  "places/south-autumn": {
+    "filename": "places/south-autumn.webp",
+    "width": 1298,
+    "height": 887,
+    "bytes": 118774
+  },
+  "places/south-spring": {
+    "filename": "places/south-spring.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 291724
+  },
+  "places/south-summer": {
+    "filename": "places/south-summer.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 209264
+  },
+  "places/south-winter": {
+    "filename": "places/south-winter.webp",
+    "width": 1334,
+    "height": 887,
+    "bytes": 111998
   }
 }
