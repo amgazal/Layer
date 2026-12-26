@@ -569,7 +569,7 @@ function oauthOptions(provider, { cornell = false } = {}) {
   const options = { redirectTo: authRedirectUrl() };
   if (cornell && provider === "google") {
     // Domain hint so Cornell users land on the right account chooser. This is a
-    // hint, not enforcement — see PILOT_LAUNCH.md.
+    // hint, not enforcement — see docs/history/PILOT_LAUNCH.md.
     options.queryParams = { hd: CORNELL_DOMAIN, prompt: "select_account" };
   }
   return options;

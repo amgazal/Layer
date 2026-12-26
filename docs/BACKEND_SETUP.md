@@ -6,11 +6,11 @@ Supabase is optional. Without its environment variables, Layer saves the comfort
 
 Create a Supabase project, then run these files in the SQL Editor in order:
 
-1. [schema.sql](supabase/schema.sql)
-2. [20260728_backend_hardening.sql](supabase/migrations/20260728_backend_hardening.sql)
-3. [20260729_profile_reset.sql](supabase/migrations/20260729_profile_reset.sql)
-4. [20260802_pilot_security.sql](supabase/migrations/20260802_pilot_security.sql)
-5. [20260927_final_bounds.sql](supabase/migrations/20260927_final_bounds.sql)
+1. [schema.sql](../supabase/schema.sql)
+2. [20260728_backend_hardening.sql](../supabase/migrations/20260728_backend_hardening.sql)
+3. [20260729_profile_reset.sql](../supabase/migrations/20260729_profile_reset.sql)
+4. [20260802_pilot_security.sql](../supabase/migrations/20260802_pilot_security.sql)
+5. [20260927_final_bounds.sql](../supabase/migrations/20260927_final_bounds.sql)
 
 The schema includes some earlier migration changes; the migration files are written to allow re-running them. The migrations add payload constraints, ownership and timestamp triggers, an event insert throttle, explicit grants, and numeric/history bounds. The latest migration rejects explicit ownership spoofing. Existing invalid snapshots must be repaired before its constraints can be applied. `20260727_initial.sql` is the baseline used by local Supabase; it mirrors schema.sql and is not an extra hosted setup step.
 
@@ -55,7 +55,7 @@ npm run smoke
 
 ## Deployment
 
-The [Pages workflow](.github/workflows/deploy.yml) runs on pushes to `main` or manual dispatch. Set GitHub Pages to use **GitHub Actions** and configure:
+The [Pages workflow](../.github/workflows/deploy.yml) runs on pushes to `main` or manual dispatch. Set GitHub Pages to use **GitHub Actions** and configure:
 
 - Repository secrets: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
 - Optional repository variable: `VITE_AUTH_PROVIDERS`, such as `google,cornell`
@@ -64,7 +64,7 @@ The workflow passes these into the build. With both Supabase secrets absent, the
 
 ## Sync behavior and limits
 
-[src/lib/sync.js](src/lib/sync.js) mirrors model changes after a short debounce. With sync enabled, feedback is queued locally before upload, deduplicated by `client_event_id`, and retried after failures or when the browser reconnects. The outbox retains up to 200 events, and the model retains up to 80 recent ratings. Feedback created before opting in is not backfilled into `events`, though the model snapshot can include local history.
+[src/lib/sync.js](../src/lib/sync.js) mirrors model changes after a short debounce. With sync enabled, feedback is queued locally before upload, deduplicated by `client_event_id`, and retried after failures or when the browser reconnects. The outbox retains up to 200 events, and the model retains up to 80 recent ratings. Feedback created before opting in is not backfilled into `events`, though the model snapshot can include local history.
 
 Ordinary reconciliation compares observation weights; explicit account restoration adopts the saved account model. Independent device histories are not merged. Anonymous sessions cannot be recovered after browser credentials are lost, so users need to link an account for cross-device recovery.
 
@@ -72,8 +72,8 @@ Reset clears local personalization and queued feedback, deletes the current user
 
 ## Pilot analysis
 
-The commented query at the end of [schema.sql](supabase/schema.sql) compares each eligible user's first five and most recent ten followed-outfit ratings, then averages those rates across users. The windows can overlap for short histories. This is a descriptive comparison, not evidence by itself that personalization caused an improvement. No pilot results are included in the repository.
+The commented query at the end of [schema.sql](../supabase/schema.sql) compares each eligible user's first five and most recent ten followed-outfit ratings, then averages those rates across users. The windows can overlap for short histories. This is a descriptive comparison, not evidence by itself that personalization caused an improvement. No pilot results are included in the repository.
 
 ## Local verification
 
-The isolated `supabase/config.toml` project uses ports 55420–55424. Run `supabase start`, `npm run test:integration`, and `npm run test:auth`. These test real local Auth/PostgREST with distinct users; they do not verify hosted configuration. Read [README](README.md) for full commands and [verification report](ENGINEERING_VERIFICATION.md) for results.
+The isolated `supabase/config.toml` project uses ports 55420–55424. Run `supabase start`, `npm run test:integration`, and `npm run test:auth`. These test real local Auth/PostgREST with distinct users; they do not verify hosted configuration. Read [README](../README.md) for full commands and [verification report](history/ENGINEERING_VERIFICATION.md) for results.

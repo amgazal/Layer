@@ -4,8 +4,8 @@ This is a plan for a small Cornell campus pilot, not a record of completed testi
 
 ## Configure and verify
 
-1. Follow [Backend setup](BACKEND_SETUP.md), including all migrations and the row-level security check.
-2. Enable anonymous sign-ins and configure email using [Sign-in setup](ACCOUNTS_SETUP.md). The current interface supports accounts; there is no account-upgrade feature flag to enable.
+1. Follow [Backend setup](../BACKEND_SETUP.md), including all migrations and the row-level security check.
+2. Enable anonymous sign-ins and configure email using [Sign-in setup](../ACCOUNTS_SETUP.md). The current interface supports accounts; there is no account-upgrade feature flag to enable.
 3. Set the local `.env` values and GitHub Actions secrets described in those guides.
 4. Run `npm run verify`, then `npm run smoke` against a development Supabase project. The smoke script creates test users and data and prints cleanup SQL.
 5. Deploy through the included Pages workflow and run the checks below on the deployed build.
@@ -50,7 +50,7 @@ These counts cover uploaded events only. Device-only participants, queued upload
 
 ## Analyze the pilot
 
-The commented query at the end of [schema.sql](supabase/schema.sql) compares early and recent “just right” rates for users with at least five eligible ratings. It excludes outings marked “did not follow.” Early and recent windows can overlap, and weather and activity may change between them.
+The commented query at the end of [schema.sql](../../supabase/schema.sql) compares early and recent “just right” rates for users with at least five eligible ratings. It excludes outings marked “did not follow.” Early and recent windows can overlap, and weather and activity may change between them.
 
 Report the actual sample size and rates, including unchanged or lower rates. Do not describe this comparison alone as proof that the model improved recommendations. The repository contains no completed pilot dataset or results.
 

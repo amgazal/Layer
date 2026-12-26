@@ -1,4 +1,4 @@
-> Historical pass; current behavior and verification are documented in [WEATHER_ACCURACY_NOTES.md](WEATHER_ACCURACY_NOTES.md) and [ENGINEERING_VERIFICATION.md](ENGINEERING_VERIFICATION.md). Production sample weather has been removed.
+> Historical pass; current behavior and verification are documented in [WEATHER_ACCURACY_NOTES.md](../WEATHER_ACCURACY.md) and [ENGINEERING_VERIFICATION.md](ENGINEERING_VERIFICATION.md). Production sample weather has been removed.
 
 # Final rain-detection and UX pass
 

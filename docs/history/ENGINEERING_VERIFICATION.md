@@ -273,11 +273,11 @@ Initial npm/Docker/browser runs were blocked by sandbox networking/socket/port r
 - Test tooling: `playwright.config.js`, `playwright.auth.config.js`, `playwright.production.config.js`, `scripts/{auth-browser,local-integration,local-smoke,serve-production,security-check,regression-check}.mjs`.
 - Database: `supabase/config.toml`, `supabase/.gitignore`, `supabase/migrations/20260727_initial.sql` (baseline mirror of existing schema), `supabase/migrations/20260927_final_bounds.sql`.
 - Dependencies/build/CI: `package.json`, `package-lock.json`, `vite.config.js`, `.gitignore`, `.github/workflows/{deploy,verify}.yml`.
-- Documentation: `README.md`, `WEATHER_ACCURACY_NOTES.md`, `BACKEND_SETUP.md`, `RAIN_DETECTION_FINAL.md`, `FINAL_LANGUAGE_UX_REVIEW.md`, `PILOT_LAUNCH.md`, `RELEASE_NOTES.md`, this report.
+- Documentation: `README.md`, `docs/WEATHER_ACCURACY.md`, `docs/BACKEND_SETUP.md`, `docs/history/RAIN_DETECTION_FINAL.md`, `docs/history/FINAL_LANGUAGE_UX_REVIEW.md`, `docs/history/PILOT_LAUNCH.md`, `docs/history/RELEASE_NOTES.md`, this report.
 
 ## 11–12. Remaining checks and intentional limits
 
-1. **Hosted database:** management access is unavailable. Follow the reviewed comparison/preflight sequence in HOSTED_RELEASE_CHECKLIST.md; do not assume which migrations are missing or apply them blindly. Public provider settings were inspected in the release pass, but schema, grants and redirect settings remain unverified.
+1. **Hosted database:** management access is unavailable. Follow the reviewed comparison/preflight sequence in docs/history/HOSTED_RELEASE_CHECKLIST.md; do not assume which migrations are missing or apply them blindly. Public provider settings were inspected in the release pass, but schema, grants and redirect settings remain unverified.
 2. **Real email/OAuth:** local email identity linking and account UI passed, but real provider redirect, email delivery and original-tab PKCE handoff/fallback across mobile browsers remain unverified. Local browser tests do not establish production provider configuration.
 3. **Physical devices:** verify Safari/iOS and Android geolocation permissions, background/resume video behavior and screen-reader interaction. Chromium emulation and screenshots passed; no physical hardware was used.
 4. **Forecast limits:** modeled showers can still be missed. Native 15-minute data is not an observation network. No new weather provider, radar, alert infrastructure or accuracy percentage was invented.

@@ -1,5 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/outfit";
+import "@fontsource-variable/instrument-sans";
 import Layer from "./Layer.jsx";
 import "./index.css";
 

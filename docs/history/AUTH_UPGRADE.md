@@ -14,8 +14,8 @@ Signing into an existing account adopts that account's model. It does not merge 
 
 ## Implementation
 
-- [src/lib/sync.js](src/lib/sync.js): authentication, identity linking, profile reads, and sync status
-- [src/Layer.jsx](src/Layer.jsx): account controls, onboarding sign-in, and model restoration
-- [public/auth-callback.html](public/auth-callback.html): static PKCE callback and same-origin tab handoff
+- [src/lib/sync.js](../../src/lib/sync.js): authentication, identity linking, profile reads, and sync status
+- [src/Layer.jsx](../../src/Layer.jsx): account controls, onboarding sign-in, and model restoration
+- [public/auth-callback.html](../../public/auth-callback.html): static PKCE callback and same-origin tab handoff
 
-For provider configuration and callback URLs, see [Sign-in setup](ACCOUNTS_SETUP.md).
+For provider configuration and callback URLs, see [Sign-in setup](../ACCOUNTS_SETUP.md).
