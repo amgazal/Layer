@@ -15,6 +15,10 @@ The details behind the [README](../README.md).
 
 The day card shows the dress-for temperature for each of the next 12 hours, using the same calculation as the main recommendation, and points out the driest stretch or the warmest and coldest hours. Tapping an hour plans for it.
 
+## Out all day?
+
+One outfit for the same 12 hours, and when to wear each piece. The coldest hour decides what to bring, using the same temperature steps as the main recommendation. Each hour then keeps on the fewest pieces that are warm enough, within two degrees. A gap of one or two hours is closed, because nobody takes a coat off for that long. How many degrees each piece is worth is a rule of thumb, listed at the top of [wardrobe.js](../src/lib/wardrobe.js).
+
 ## Weather and trust
 
 Layer uses Open-Meteo current, 15-minute, and hourly **modeled forecasts**. The [official API documentation](https://open-meteo.com/en/docs#minutely_15) identifies NOAA HRRR as the North American 15-minute source. HRRR covers the contiguous states; for campuses in Alaska, Hawaii and the territories the 15-minute values are interpolated from coarser models. Precipitation and rain are preceding-15-minute totals; Layer converts them to hourly-equivalent rates. The separate showers field is not a native HRRR 15-minute variable, so that field is requested only in current data. These are not rain-gauge observations or independent weather providers.

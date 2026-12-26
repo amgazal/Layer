@@ -340,3 +340,28 @@ test('when to go: an hour can be chosen and undone',async({page})=>{
   await card.getByRole('button',{name:/^Now, dress for/}).click();
   await expect(page.locator('.read-k').first()).toHaveText('Temperature');
 });
+test('a day out shows when each layer comes off and goes back on',async({page})=>{
+  // Cold morning, warm afternoon, cold night, with a shower at the end.
+  const feels=[42,46,52,58,63,67,67,64,58,52,47,43,41,40,40,40];
+  const body=response(), at=(i,step)=>{const h=Math.min(i*step/3600,feels.length-1.001),l=Math.floor(h);return feels[l]+(feels[l+1]-feels[l])*(h-l);};
+  for(const [s,step] of [[body.minutely_15,900],[body.hourly,3600]]) {
+    s.temperature_2m=s.time.map((_,i)=>at(i,step)); s.apparent_temperature=[...s.temperature_2m];
+    s.precipitation=s.time.map((_,i)=>i*step>=11*3600&&i*step<13*3600?.1:0);
+  }
+  body.current.temperature_2m=body.current.apparent_temperature=42;
+  await page.setViewportSize({width:1280,height:900});
+  await setup(page);
+  await page.route('**/api.open-meteo.com/**',route=>route.fulfill({json:body}));
+  await page.evaluate(()=>{for(const k of Object.keys(localStorage)) if(k.includes('weather')) localStorage.removeItem(k);});
+  await page.reload();
+  const card=page.getByRole('region',{name:'Out all day?'});
+  const row=name=>card.getByRole('listitem').filter({hasText:name});
+  await expect(row('A warm coat')).toContainText(/Until \d+ [AP]M, then from \d+ [AP]M/);
+  await expect(row('Long-sleeve shirt')).toContainText('All day');
+  await expect(row('Umbrella or rain jacket')).toContainText(/From \d+ PM/);
+  await card.scrollIntoViewIfNeeded();
+  if(process.env.SHOTS) { await card.screenshot({path:'/tmp/layers-wide.png'}); await page.setViewportSize({width:375,height:812}); await card.screenshot({path:'/tmp/layers-phone.png'}); }
+  await page.setViewportSize({width:320,height:700});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+  expect((await new AxeBuilder({page}).include('.layers-card').analyze()).violations).toEqual([]);
+});

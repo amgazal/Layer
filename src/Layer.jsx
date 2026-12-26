@@ -2,6 +2,7 @@ import { buildOuting, outingTemperature } from "./lib/outing";
 import { CAMPUS_KEY, CORNELL, isCornell, readCampus } from "./lib/campus";
 import { placePhoto, seasonAt } from "./lib/places";
 import { bestWindow, dayAhead } from "./lib/day";
+import { dayInLayers, stretches } from "./lib/wardrobe";
 import CampusPicker from "./CampusPicker";
 import { CACHE_KEY, campusPoints, fetchWeather, readWeatherCache, weatherTrust, weatherFreshness, locateOnce, activeCorrection, correctCurrent } from "./lib/weather-client";
 import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
@@ -1757,6 +1758,16 @@ export default function Layer() {
     : best.kind === "wet" ? "Rain or snow is likely whenever you go."
     : best.kind === "dry" ? (best.from === best.to ? `Driest if you leave ${best.from.at == null ? "now" : `at ${slotTime(best.from)}`}.` : `Driest if you leave between ${slotTime(best.from)} and ${slotTime(best.to)}.`)
     : `Warmest for you ${best.high.at == null ? "now" : `at ${slotTime(best.high)}`}, coldest ${best.low.at == null ? "now" : `at ${slotTime(best.low)}`}.`;
+  const layers = dayInLayers(day);
+  // "Now to 11 AM, then from 6 PM". Each hour covers the time until the next one.
+  const layerTimes = (spans) => {
+    if (spans.length === 1 && spans[0][0] === 0 && spans[0][1] === day.length - 1) return "All day";
+    return spans.map(([from, to], i) => {
+      const start = from === 0 ? "now" : hourLabel(day[from].start);
+      const words = to === day.length - 1 ? `from ${start}` : `${from === 0 ? "until" : `${start} to`} ${hourLabel(day[to + 1].start)}`;
+      return i ? `then ${words}` : words[0].toUpperCase() + words.slice(1);
+    }).join(", ");
+  };
   const accent = result.band.accent;
   const ratingCount = model.history.length;
   const learningLabel = ratingCount === 0 ? "Starting profile" : "Learning from your feedback";
@@ -2031,6 +2042,28 @@ export default function Layer() {
               })}
             </ol>
             <p className="card-sub">Each number is what to dress for if you leave then. Tap one to plan for it.</p>
+          </section>}
+
+          {layers && <section className="card glass main-card layers-card" aria-labelledby="layers-title">
+            <h2 className="card-h" id="layers-title">Out all day?</h2>
+            <p className="card-sub">{layers.changes
+              ? `One outfit for the next ${day.length - 1} hours, and when to wear each piece.`
+              : `One outfit works for the next ${day.length - 1} hours. Nothing to take off or put back on.`}</p>
+            <ul className="layers-list">
+              {[...layers.rows, { key: "base", label: layers.base, on: day.map(() => true) }].map((row) => {
+                const spans = stretches(row.on);
+                return <li key={row.key} className={`layers-row layers-${row.key}`}>
+                  <span className="layers-name">{row.label}</span>
+                  <span className="layers-when">{layerTimes(spans)}</span>
+                  <span className="layers-track" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${day.length}, 1fr)` }}>
+                    {spans.map(([from, to]) => <i key={from} style={{ gridColumn: `${from + 1} / ${to + 2}` }} />)}
+                  </span>
+                </li>;
+              })}
+            </ul>
+            <div className="layers-hours" aria-hidden="true" style={{ gridTemplateColumns: `repeat(${day.length}, 1fr)` }}>
+              {day.map((slot, i) => <span key={slot.start}>{i % 3 === 0 ? (slot.at == null ? "Now" : hourLabel(slot.start)) : ""}</span>)}
+            </div>
           </section>}
 
           <section className="card glass main-card threat-card">
@@ -2592,7 +2625,20 @@ const css = `
   display: flex; justify-content: space-between; gap: 10px; font-weight: 600; flex-wrap: wrap;
 }
 .planner-summary span { display:inline-flex; align-items:center; gap:8px; }
-.day-card, .calibration-card { grid-column: 1 / -1; }
+.day-card, .layers-card, .calibration-card { grid-column: 1 / -1; }
+/* One row per piece of clothing, outermost on top. The bar covers the hours it's on. */
+.layers-list { margin:16px 0 0; padding:0; list-style:none; display:grid; gap:12px; }
+.layers-row { display:grid; grid-template-columns:minmax(190px,1.1fr) 3fr; grid-template-areas:"name track" "when track"; column-gap:20px; align-items:center; }
+.layers-name { grid-area:name; align-self:end; font-weight:700; color:#172538; }
+.layers-when { grid-area:when; align-self:start; font-size:14px; color:#333F51; }
+.layers-track { grid-area:track; display:grid; height:36px; border-radius:12px; background:#E9EDF5; overflow:hidden; }
+.layers-track i { background:#172538; border-radius:12px; }
+.layers-ends i { background:#5B4B9A; }
+.layers-outer i { background:#1D5C93; }
+.layers-mid i { background:#2F7E74; }
+.layers-rain i { background:repeating-linear-gradient(115deg,#1D5C93 0 7px,#6FA8D6 7px 11px); }
+.layers-hours { display:grid; margin:8px 0 0 calc((100% - 20px) * .268 + 20px); font-size:13px; font-weight:600; color:#333F51; }
+.layers-hours span { white-space:nowrap; }
 .wear-card, .activity-card, .threat-card, .feedback-card { height: 100%; }
 .activity-card .acts { flex-direction: column; }
 .activity-card .act { display: grid; grid-template-columns: 28px 1fr; align-items: center; gap: 2px 14px; padding: 14px 18px; border-radius: 18px; }
@@ -3224,7 +3270,7 @@ label:has(input:focus-visible) {
   .hero { order: 1; padding-right: 0; }
   .wear-card { order: 2; }
   .compact-planner { position: static; order: 3; }
-  .day-card { order: 3; }
+  .day-card, .layers-card { order: 3; }
   .activity-card { order: 4; }
   .threat-card { order: 5; }
   .feedback-card { order: 6; }
@@ -3232,6 +3278,10 @@ label:has(input:focus-visible) {
   .main-card { grid-column: auto; }
 }
 @media (max-width: 740px) {
+  .layers-row { grid-template-columns:1fr; grid-template-areas:"name" "when" "track"; row-gap:3px; }
+  .layers-track { height:22px; margin-top:4px; border-radius:8px; }
+  .layers-track i { border-radius:8px; }
+  .layers-hours { margin-left:0; font-size:12px; }
   .weather-clear .scene-image { background-position: 54% 58%; }
   .weather-cloudy .scene-image { background-position: 51% 56%; }
   .weather-rain .scene-image { background-position: 50% 59%; }
