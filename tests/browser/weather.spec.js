@@ -56,6 +56,25 @@ test('short rain beats clear code and local report refreshes then expires',async
   await page.clock.fastForward(15*60_000);
   await expect(page.locator('.cond-inline')).toHaveText('Light rain');
 });
+test.describe('moving rain',()=>{
+  test.use({reducedMotion:'no-preference'});
+  test('can be paused, and stays paused',async({page})=>{
+    await setup(page,'rain');
+    await expect(page.locator('.rain-video')).toHaveCount(1);
+    await page.getByRole('button',{name:'Pause the moving rain'}).click();
+    await expect(page.locator('.rain-video')).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('button',{name:'Play the moving rain'})).toBeVisible();
+    await expect(page.locator('.rain-video')).toHaveCount(0);
+    await page.setViewportSize({width:320,height:700});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+});
+test('reduced motion never loads moving rain',async({page})=>{
+  await setup(page,'rain');
+  await expect(page.locator('.cond-inline')).toHaveText('Light rain');
+  await expect(page.locator('.rain-video')).toHaveCount(0);
+});
 test('future rain leaves current header dry, including later departure',async({page})=>{
   await setup(page,'later');
   await expect(page.locator('.cond-inline')).toHaveText('Clear');
